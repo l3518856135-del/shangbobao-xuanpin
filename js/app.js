@@ -29,7 +29,9 @@
   };
 
   var PLATFORM_META = {
-    douyin: "抖音（抖音直播带货规则）"
+    douyin: "抖音（抖音直播带货规则）",
+    xiaohongshu: "小红书（小红书直播带货规则）",
+    taobao: "淘宝（淘宝直播带货规则）"
   };
 
   // 各产品类型的资质字段定义（D2 手录版，供动态渲染）
@@ -93,6 +95,9 @@
   var summaryRules = document.getElementById("summary-rules");
   var btnNext = document.getElementById("btn-next");
   var btnReset = document.getElementById("btn-reset");
+  var btnRestart = document.getElementById("btn-restart");
+  var progressCount = document.getElementById("progress-count");
+  var progressText = document.getElementById("progress-text");
   var specFields = document.getElementById("spec-fields");
   var entryForm = document.getElementById("entry-form");
   var btnBack = document.getElementById("btn-back");
@@ -113,6 +118,7 @@
   var reviewMeta = document.getElementById("review-meta");
   var reviewList = document.getElementById("review-list");
   var reviewVerdict = document.getElementById("review-verdict");
+  var reviewOperator = document.getElementById("review-operator");
   var reviewSigner = document.getElementById("review-signer");
   var reviewDate = document.getElementById("review-date");
   var btnReviewCommit = document.getElementById("btn-review-commit");
@@ -142,6 +148,7 @@
   var btnDemoGreen = document.getElementById("btn-demo-green");
   var btnDemoYellow = document.getElementById("btn-demo-yellow");
   var btnDemoRed = document.getElementById("btn-demo-red");
+  var btnDemoGray = document.getElementById("btn-demo-gray");
   var btnPrivacy = document.getElementById("btn-privacy");
   var privacy = document.getElementById("privacy");
   var btnPrivacyClose = document.getElementById("btn-privacy-close");
@@ -175,6 +182,7 @@
   });
 
   btnReset.addEventListener("click", reset);
+  btnRestart.addEventListener("click", restart);
   btnNext.addEventListener("click", openEntry);
 
   // ---------- 录入事件 ----------
@@ -208,6 +216,7 @@
   btnDemoGreen.addEventListener("click", function () { loadDemo("green"); });
   btnDemoYellow.addEventListener("click", function () { loadDemo("yellow"); });
   btnDemoRed.addEventListener("click", function () { loadDemo("red"); });
+  btnDemoGray.addEventListener("click", function () { loadDemo("gray"); });
   btnPrivacy.addEventListener("click", openPrivacy);
   btnPrivacyClose.addEventListener("click", closePrivacy);
   btnClearData.addEventListener("click", clearAllData);
@@ -241,6 +250,8 @@
   }
 
   function renderSummary() {
+    updateProgress();
+
     if (!state.type || !state.subject || !state.platform) {
       summary.hidden = true;
       btnNext.disabled = true;
@@ -287,10 +298,47 @@
     if (reviewOwner) { reviewOwner.value = ""; }
     if (reviewNote) { reviewNote.value = ""; }
     if (reviewRecheck) { reviewRecheck.checked = false; }
+    if (reviewOperator) { reviewOperator.value = ""; }
     if (reviewSigner) { reviewSigner.value = ""; }
     if (reviewVerdict) { reviewVerdict.value = ""; }
 
     groups.type.scrollIntoView({ behavior: "smooth", block: "start" });
+    updateProgress();
+  }
+
+  /* 分流进度：把"还差哪几项"直接写在页面上，避免按钮灰着却不说原因 */
+  function updateProgress() {
+    if (!progressCount || !progressText) { return; }
+    var items = [
+      { label: "产品类型", value: state.type },
+      { label: "销售主体", value: state.subject },
+      { label: "带货平台", value: state.platform }
+    ];
+    var done = items.filter(function (i) { return !!i.value; });
+    var todo = items.filter(function (i) { return !i.value; }).map(function (i) { return i.label; });
+
+    progressCount.textContent = "已完成 " + done.length + "/3";
+    if (todo.length) {
+      progressText.textContent = "还差：" + todo.join(" · ");
+      progressText.classList.remove("is-done");
+    } else {
+      progressText.textContent = "分流完成，可以进入资料录入";
+      progressText.classList.add("is-done");
+    }
+  }
+
+  /* 重新开始：回到第 1 步并清空本单录入与暂存，便于评委连续试多个案例 */
+  function restart() {
+    reset();
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(REVIEW_KEY);
+      localStorage.removeItem(MISREPORT_KEY);
+    } catch (e) { /* 隐私模式下存储不可用时忽略 */ }
+    if (entryForm) {
+      entryForm.querySelectorAll("[data-key]").forEach(function (el) { el.value = ""; });
+    }
+    setStep(1);
   }
 
   // ---------- 录入页 ----------
@@ -553,7 +601,7 @@
       judgeTodo.hidden = true;
     }
 
-    // 整改单入口只在黄·整改态出现（红为禁播说明、绿/灰无需整改）
+    // 整改单入口只在黄·发现待整改项时出现（红为阻断说明、绿/灰无需整改）
     btnRectify.hidden = displayLevel !== "YELLOW";
     rectify.hidden = true;
   }
@@ -572,7 +620,7 @@
     var result = window.Engine.judge(data);
     var missing = computeMissing();
     if (result.level !== "YELLOW") {
-      alert("当前判定不是「黄·整改」，无需出具整改单。");
+      alert("当前判定不是「黄·发现待整改项」，无需出具整改单。");
       return;
     }
     renderRectify(data, result, missing);
@@ -609,7 +657,7 @@
     rectifyBody.innerHTML =
       '<div class="archive__doc" id="rectify-doc">' +
         '<h3 class="archive__doc-title">直播选品整改单</h3>' +
-        '<p class="archive__doc-sub">整改单编号 ' + escapeHtml(no) + ' · 出具日期 ' + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + ' · 判定等级 <b>黄·整改</b></p>' +
+        '<p class="archive__doc-sub">整改单编号 ' + escapeHtml(no) + ' · 出具日期 ' + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + ' · 判定等级 <b>黄·发现待整改项</b></p>' +
 
         '<h4 class="archive__sec">一、选品基本信息</h4>' +
         '<table class="archive__table"><tbody>' +
@@ -633,7 +681,7 @@
 
         '<h4 class="archive__sec">四、整改要求</h4>' +
         '<p class="archive__text">1. 请在上表"整改要求"列指引下完成修改，并保留修改前后对照（截图或文档）。<br>' +
-        '2. 整改完成后重新提交本工具体检，取得「绿·可播」判定后方可上播。<br>' +
+        '2. 整改完成后重新提交本工具体检，确认未检出阻断项、并经双签后方可上播。<br>' +
         '3. 整改期限：自本单出具之日起 <b>7 个自然日</b> 内完成。</p>' +
 
         '<h4 class="archive__sec">五、签收</h4>' +
@@ -737,10 +785,13 @@
 
   function commitReview() {
     var overall = reviewVerdict.value;
+    var operator = (reviewOperator && reviewOperator.value.trim()) || "";
     var signer = reviewSigner.value.trim();
     var date = reviewDate.value;
     if (!overall) { alert("请选择审核结论"); return; }
+    if (!operator) { alert("请填写操作人姓名（签字）"); return; }
     if (!signer) { alert("请填写审核人姓名（签字）"); return; }
+    if (operator === signer) { alert("操作人与审核人不能为同一人（双签要求）"); return; }
     if (!date) { alert("请选择审核日期"); return; }
 
     for (var i = 0; i < reviewItems.length; i++) {
@@ -751,8 +802,8 @@
     var hasRed = reviewItems.some(function (it) { return it.level === "RED"; });
     if (hasRed && overall.indexOf("通过") !== -1) {
       if (!window.confirm(
-        "本次判定含「红·禁播」条目，但审核结论选择了「" + overall + "」。\n" +
-        "这属于高风险决定，建议改为「禁播」。是否仍要签字生效？")) { return; }
+        "本次判定含「红·发现阻断项」条目，但审核结论选择了「" + overall + "」。\n" +
+        "这属于高风险决定，建议改为「不予上播」。是否仍要签字生效？")) { return; }
     }
 
     // 官方平台核对为「不符」却选"通过"：同样二次警示（评审 R10）
@@ -777,6 +828,7 @@
       ruleUpdated: (window.RULE_BASE && window.RULE_BASE.meta) ? window.RULE_BASE.meta.updated : "?",
       verify: lastVerify.slice(),
       official: official,
+      operator: operator,
       signer: signer,
       date: date,
       owner: (reviewOwner && reviewOwner.value.trim()) || "",
@@ -798,6 +850,7 @@
         ledger.push({
           no: archiveNo,
           date: date,
+          operator: operator,
           signer: signer,
           product: data.productName || "",
           category: data.category || "",
@@ -827,13 +880,14 @@
     setReviewLocked(true);
     reviewState.hidden = false;
     reviewState.innerHTML =
-      "<b>已签字生效</b> · " + signer + " · " + date + " · 结论：" + overall +
+      "<b>已双签生效</b> · 操作人 " + operator + " / 审核人 " + signer + " · " + date + " · 结论：" + overall +
       " · 已写入本地档案（误报 " + reviewItems.filter(function (x) { return x.verdict === "misreport"; }).length + " 条沉淀）。";
     reviewState.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function setReviewLocked(locked) {
     reviewVerdict.disabled = locked;
+    if (reviewOperator) { reviewOperator.disabled = locked; }
     reviewSigner.disabled = locked;
     reviewDate.disabled = locked;
     btnReviewCommit.disabled = locked;
@@ -950,10 +1004,10 @@
     }
 
     var TYPE_NAME = { NC: "食用农产品", YB: "预包装食品", BJ: "保健食品", DL: "地理标志农产品" };
-    var head = ["档案编号", "审核日期", "审核人", "产品名称", "申报品类", "产品类型", "销售主体", "审核结论", "命中规则数", "命中规则ID", "待补充数", "规则库版本"];
+    var head = ["档案编号", "审核日期", "操作人", "审核人", "产品名称", "申报品类", "产品类型", "销售主体", "审核结论", "命中规则数", "命中规则ID", "待补充数", "规则库版本"];
     var rows = list.map(function (r) {
       return [
-        r.no, r.date, r.signer, r.product, r.category,
+        r.no, r.date, r.operator || "", r.signer, r.product, r.category,
         TYPE_NAME[r.type] || r.type,
         SUBJECT_META[r.subject] || r.subject,
         r.verdict, r.ruleCount, r.ruleIds || "", r.missingCount || 0,
@@ -1019,7 +1073,7 @@
         '<h3 class="archive__doc-title">选品体检档案</h3>' +
         '<p class="archive__doc-sub">档案编号 ' + escapeHtml(a.archiveNo || a.reviewedAt) +
           ' · 规则库 v' + escapeHtml(a.ruleVersion || "?") + '（依据截至 ' + escapeHtml(a.ruleUpdated || "?") + '）' +
-          ' · 审核日期 ' + escapeHtml(a.date) + ' · 审核人 ' + escapeHtml(masked ? "***" : a.signer) + '</p>' +
+          ' · 审核日期 ' + escapeHtml(a.date) + ' · 操作人 ' + escapeHtml(masked ? "***" : (a.operator || "—")) + ' · 审核人 ' + escapeHtml(masked ? "***" : a.signer) + '</p>' +
 
         '<h4 class="archive__sec">一、分流信息</h4>' +
         '<p class="archive__flow">' +
@@ -1043,20 +1097,20 @@
         (missing ? '<ul class="archive__missing">' + missing + '</ul>' : '<p class="archive__empty">无。</p>') +
 
         '<h4 class="archive__sec">五、审核结论</h4>' +
-        '<p class="archive__verdict">结论：<b>' + escapeHtml(a.verdict) + '</b>　审核人：' + escapeHtml(masked ? "***" : a.signer) + '　日期：' + escapeHtml(a.date) + '</p>' +
+        '<p class="archive__verdict">结论：<b>' + escapeHtml(a.verdict) + '</b>　操作人：' + escapeHtml(masked ? "***" : (a.operator || "—")) + '　审核人：' + escapeHtml(masked ? "***" : a.signer) + '　日期：' + escapeHtml(a.date) + '</p>' +
         (a.owner ? '<p class="archive__verdict">整改责任人：' + escapeHtml(masked ? "***" : a.owner) + '</p>' : '') +
         (a.reviewNote ? '<p class="archive__verdict">审核备注：' + escapeHtml(a.reviewNote) + '</p>' : '') +
         (a.needRecheck ? '<p class="archive__verdict">复评要求：需整改后复评</p>' : '') +
 
-        '<p class="archive__disclaimer">本档案由「上播前·选品体检」本地生成，仅供内部决策参考，不构成法律意见；AI 不生成法条，判定须结合人工审核。' + (masked ? "（已脱敏显示）" : "") + '</p>' +
+        '<p class="archive__disclaimer">本档案由「上播前·选品体检」依据公开规则库在本地生成，输出为「规则命中清单」，仅供内部决策参考；不构成法律意见，不替代监管部门认定，亦不对商品合法性作出保证。AI 不生成法条，判定须结合人工审核；上播决定由使用者自行作出并承担相应责任。' + (masked ? "（已脱敏显示）" : "") + '</p>' +
       '</div>';
   }
 
   // ---------- 演示模式 / 隐私说明（D10 / 评审 C9：三案例一键切换） ----------
   var DEMO_CASES = [
     {
-      key: "green", name: "绿·可播（烟台苹果）",
-      hint: "演示案例一：食用农产品·农户自销 → 应判「绿·可播」。主体已脱敏，编号均为演示虚构值。",
+      key: "green", name: "绿·未检出阻断项（烟台苹果）",
+      hint: "演示案例一：食用农产品·农户自销 → 应判「绿·未检出阻断项」。主体已脱敏，编号均为演示虚构值。",
       daysAgo: 5, // 生产日期载入时按当天动态生成，避免初评时演示过期（评审 R4）
       data: {
         type: "NC", subject: "farmer", platform: "douyin",
@@ -1068,8 +1122,8 @@
       }
     },
     {
-      key: "yellow", name: "黄·整改（莱阳梨膏）",
-      hint: "演示案例二：预包装食品·企业经销 → 应判「黄·整改」，可生成整改单。",
+      key: "yellow", name: "黄·发现待整改项（莱阳梨膏）",
+      hint: "演示案例二：预包装食品·企业经销 → 应判「黄·发现待整改项」，可生成整改单。",
       daysAgo: 40,
       data: {
         type: "YB", subject: "company", platform: "douyin",
@@ -1083,8 +1137,8 @@
       }
     },
     {
-      key: "red", name: "红·禁播（冒用检测报告）",
-      hint: "演示案例三：报告产品名与申报品不符 → 应判「红·禁播」（R-COM-006）。",
+      key: "red", name: "红·发现阻断项（冒用检测报告）",
+      hint: "演示案例三：报告产品名与申报品不符 → 应判「红·发现阻断项」（R-COM-006）。",
       daysAgo: 40, validUntilDays: 300,
       data: {
         type: "YB", subject: "company", platform: "douyin",
@@ -1097,6 +1151,20 @@
         reportNo: "SDJC-2026-0912", reportProductName: "苹果汁饮料",
         reportSpec: "500ml/瓶", reportBatch: "20260801",
         reportCert: "两者都有", reportConclusion: "合格"
+      }
+    },
+    {
+      key: "gray", name: "灰·信息不足（缺资料）",
+      hint: "演示案例四：标签与营养标签关键信息缺失 → 应判「灰·信息不足」，不误判为「绿·未检出阻断项」。",
+      daysAgo: 10,
+      data: {
+        type: "YB", subject: "coop", platform: "douyin",
+        productName: "莱阳梨膏（案例示例·缺资料）", category: "蜜饯果膏类-梨膏",
+        producer: "莱阳某食品专业合作社（示例·已脱敏）", origin: "山东省烟台市莱阳市",
+        spec: "260g/瓶", shelfLife: "12个月",
+        scNumber: "SC11737068200011", uscc: "91370682MA3D8C2K5N",
+        labelComplete: "", nutritionLabel: "",
+        claimText: "产地直供", oralClaim: ""
       }
     }
   ];
@@ -1142,6 +1210,7 @@
     if (reviewVerdict) { reviewVerdict.value = ""; }
     if (reviewSigner) { reviewSigner.value = ""; }
     if (reviewDate) { reviewDate.value = ""; }
+    if (reviewOperator) { reviewOperator.value = ""; }
     if (reviewOwner) { reviewOwner.value = ""; }
     if (reviewNote) { reviewNote.value = ""; }
     if (reviewRecheck) { reviewRecheck.checked = false; }

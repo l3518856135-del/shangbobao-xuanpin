@@ -20,18 +20,33 @@
       <div class="topbar__meta">
         <span class="tag tag--rule">规则库 v0.2（修订稿）</span>
         <span class="tag tag--date">依据截至 2026-10</span>
-        <details class="demo-menu">
-          <summary class="btn btn--primary btn--sm">演示模式</summary>
-          <div class="demo-menu__list">
-            <button type="button" id="btn-demo-green">绿·可播（烟台苹果）</button>
-            <button type="button" id="btn-demo-yellow">黄·整改（莱阳梨膏）</button>
-            <button type="button" id="btn-demo-red">红·禁播（冒用报告）</button>
-          </div>
-        </details>
+        <button type="button" class="btn btn--ghost btn--sm" id="btn-restart">重新开始</button>
         <button type="button" class="btn btn--ghost btn--sm" id="btn-rules">查看规则库</button>
         <button type="button" class="btn btn--ghost btn--sm" id="btn-privacy">隐私说明</button>
       </div>
     </header>
+
+    <!-- ========== 四态一键演示 ========== -->
+    <section class="demobar" aria-label="四态一键演示">
+      <div class="demobar__head">
+        <span class="demobar__label">四态一键演示</span>
+        <span class="demobar__note">点击任意卡片，自动填入对应案例并直达资料录入页</span>
+      </div>
+      <div class="demobar__list">
+        <button type="button" class="demobar__btn demobar__btn--green" id="btn-demo-green">
+          <b>绿</b><span>未检出 · 烟台苹果</span>
+        </button>
+        <button type="button" class="demobar__btn demobar__btn--yellow" id="btn-demo-yellow">
+          <b>黄</b><span>待整改 · 莱阳梨膏</span>
+        </button>
+        <button type="button" class="demobar__btn demobar__btn--red" id="btn-demo-red">
+          <b>红</b><span>阻断项 · 冒用报告</span>
+        </button>
+        <button type="button" class="demobar__btn demobar__btn--gray" id="btn-demo-gray">
+          <b>灰</b><span>缺资料 · 待补充</span>
+        </button>
+      </div>
+    </section>
 
     <!-- ========== 主流程步骤条 ========== -->
     <nav class="stepper" aria-label="体检流程">
@@ -96,6 +111,7 @@
           <legend class="choice-group__legend">
             <span class="choice-group__index">B</span> 销售主体（三选一）
           </legend>
+          <p class="choice-group__lock">请先在上方选择「产品类型」，本组才会解锁</p>
           <div class="choice-grid choice-grid--3">
             <button type="button" class="choice-card" data-field="subject" data-value="farmer">
               <span class="choice-card__badge">农户自产自销</span>
@@ -117,21 +133,28 @@
           <legend class="choice-group__legend">
             <span class="choice-group__index">C</span> 带货平台
           </legend>
+          <p class="choice-group__lock">请先选择「销售主体」，本组才会解锁</p>
           <div class="choice-grid choice-grid--3">
             <button type="button" class="choice-card" data-field="platform" data-value="douyin">
               <span class="choice-card__badge">抖音</span>
-              <span class="choice-card__desc">当前支持（MVP）<br />适用抖音直播带货规则</span>
+              <span class="choice-card__desc">抖音直播带货<br />适用通用规则线</span>
             </button>
-            <button type="button" class="choice-card choice-card--disabled" data-field="platform" data-value="kuaishou" disabled>
-              <span class="choice-card__badge">快手</span>
-              <span class="choice-card__desc">敬请期待</span>
+            <button type="button" class="choice-card" data-field="platform" data-value="xiaohongshu">
+              <span class="choice-card__badge">小红书</span>
+              <span class="choice-card__desc">小红书直播 / 笔记带货<br />适用通用规则线</span>
             </button>
-            <button type="button" class="choice-card choice-card--disabled" data-field="platform" data-value="taobao" disabled>
+            <button type="button" class="choice-card" data-field="platform" data-value="taobao">
               <span class="choice-card__badge">淘宝</span>
-              <span class="choice-card__desc">敬请期待</span>
+              <span class="choice-card__desc">淘宝直播带货<br />适用通用规则线</span>
             </button>
           </div>
         </fieldset>
+
+        <!-- 分流进度提示：持久显示还差哪几项，避免"下一步"灰着却不说明原因 -->
+        <div class="wizard__progress" id="wizard-progress" aria-live="polite">
+          <span class="wizard__progress-count" id="progress-count">已完成 0/3</span>
+          <span class="wizard__progress-text" id="progress-text">还差：产品类型 · 销售主体 · 带货平台</span>
+        </div>
       </section>
 
       <!-- 结果摘要：本次适用规则线 -->
@@ -322,19 +345,24 @@
           <h3 class="review__title">第 5 步 · 人工审核</h3>
           <p class="review__meta" id="review-meta"></p>
           <div class="review__list" id="review-list"></div>
+          <p class="review__disclaimer">本工具依据公开规则库做结构化筛查，输出的是「规则命中清单」，不构成法律意见，不替代监管部门认定，也不对商品合法性作出保证。上播决定由使用者自行作出并承担相应责任；本档案须经操作人与审核人双签后方可生效。</p>
           <div class="review__sign">
             <div class="review__sign-row">
               <label class="review__label" for="review-verdict">审核结论</label>
               <select class="review__select" id="review-verdict">
                 <option value="">— 请选择 —</option>
-                <option>通过（可上播）</option>
+                <option>通过（未检出阻断项）</option>
                 <option>整改后上播</option>
-                <option>禁播</option>
+                <option>不予上播</option>
               </select>
             </div>
             <div class="review__sign-row">
+              <label class="review__label" for="review-operator">操作人签字</label>
+              <input class="review__input" id="review-operator" type="text" placeholder="执行体检的选品 / 运营人员" />
+            </div>
+            <div class="review__sign-row">
               <label class="review__label" for="review-signer">审核人签字</label>
-              <input class="review__input" id="review-signer" type="text" placeholder="审核人姓名（手签/键入）" />
+              <input class="review__input" id="review-signer" type="text" placeholder="负责人（须与操作人不同）" />
             </div>
             <div class="review__sign-row">
               <label class="review__label" for="review-date">审核日期</label>
@@ -389,7 +417,7 @@
       <!-- 规则库查看（D7） -->
       <section class="rules-viewer" id="rules-viewer" aria-label="规则库查看" hidden>
         <div class="rules-viewer__head">
-          <h2 class="rules-viewer__title">规则库查看（v0.1 草案）</h2>
+          <h2 class="rules-viewer__title">规则库查看（v0.2 修订稿）</h2>
           <button type="button" class="btn btn--ghost" id="btn-rules-close">关闭</button>
         </div>
         <p class="rules-viewer__note" id="rules-viewer-note"></p>
@@ -421,7 +449,7 @@
     <!-- ========== 底部 ========== -->
     <footer class="footbar">
       <p>「上播前·选品体检」· 助农直播选品合规决策工具 · 纯前端本地运行 · 不留存资料</p>
-      <p class="footbar__legal">法规依据均来自人工编审的规则库；AI 不生成法条，语义判断仅作提示、须人工签字生效。</p>
+      <p class="footbar__legal">法规依据均来自人工编审的规则库；AI 不生成法条，语义判断仅作提示。本工具输出为「规则命中清单」，不构成法律意见、不替代监管部门认定，亦不对商品合法性作出保证；上播决定由使用者自行作出并承担相应责任，档案须经操作人与审核人双签后生效。</p>
     </footer>
   </div>
 

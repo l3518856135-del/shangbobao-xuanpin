@@ -4,29 +4,42 @@
    ============================================================ */
 
 :root {
-  --green-700: #14532d;
-  --green-600: #15803d;
-  --green-500: #16a34a;
-  --green-100: #dcfce7;
-  --ink-900: #1a2e1f;
-  --ink-700: #3f4d42;
-  --ink-500: #6b7a6f;
-  --ink-300: #b8c4bb;
-  --line: #e3ebe4;
+  /* 主色：降饱和墨绿，避免"后台模板绿" */
+  --green-700: #14382a;
+  --green-600: #235c42;
+  --green-500: #2d6a4f;
+  --green-100: #e7f0ea;
+  --ink-900: #16231c;
+  --ink-700: #3c4a42;
+  --ink-500: #6b7a72;
+  --ink-300: #b4c0b8;
+  --line: #e6ebe7;
   --paper: #ffffff;
-  --bg: #f4f8f5;
+  --bg: #fafbfa;
 
-  --red: #dc2626;
-  --red-bg: #fee2e2;
-  --yellow: #d97706;
-  --yellow-bg: #fef3c7;
-  --green: #16a34a;
-  --green-bg: #dcfce7;
-  --gray: #6b7280;
-  --gray-bg: #f3f4f6;
+  /* 四态语义色：只用于小面积（徽章/边条/图标），不铺满卡片 */
+  --red: #b42318;
+  --red-bg: #fef3f2;
+  --yellow: #b54708;
+  --yellow-bg: #fffaeb;
+  --green: #2d6a4f;
+  --green-bg: #ecfdf3;
+  --gray: #667085;
+  --gray-bg: #f2f4f7;
 
+  /* 圆角 / 阴影 / 字阶：建立层级，而不是全局一套 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
   --radius: 14px;
-  --shadow: 0 1px 3px rgba(20, 83, 45, 0.08), 0 6px 20px rgba(20, 83, 45, 0.06);
+  --sh-1: 0 1px 2px rgba(16, 40, 28, .05);
+  --sh-2: 0 4px 14px rgba(16, 40, 28, .07);
+  --sh-3: 0 14px 40px rgba(16, 40, 28, .10);
+  --shadow: var(--sh-2);
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
 }
 
 * { box-sizing: border-box; }
@@ -42,7 +55,7 @@ html, body {
 }
 
 .app {
-  max-width: 960px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 20px 20px 40px;
   display: flex;
@@ -985,6 +998,17 @@ select.field__input {
   color: var(--ink-900);
 }
 
+.review__disclaimer {
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff9e8;
+  border: 1px solid #f0e0b4;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: #6f5a26;
+}
+
 .review__sign {
   margin-top: 18px;
   border-top: 1px dashed var(--line);
@@ -1195,4 +1219,170 @@ select.field__input {
   .archive__table { display: block; overflow-x: auto; white-space: nowrap; }
   .review__label { flex-basis: 78px; }
   .review__check { margin-left: 0; }
+}
+
+/* ============================================================
+   交互修复 + 视觉升级（v0.3）
+   ============================================================ */
+
+/* 焦点可见：键盘可达性，也对应"交互体验"评分点 */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--green-500);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* 数字用等宽，SC 号 / 信用代码 / 日期 / 进度对齐更稳 */
+.tag--date,
+.verify-item,
+.archive__table,
+.stepper__dot,
+.wizard__progress-count,
+input[type="text"],
+input[type="date"],
+input[type="number"],
+code {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn,
+.choice-card,
+.demobar__btn {
+  transition: background-color .16s ease, border-color .16s ease,
+              box-shadow .16s ease, color .16s ease, transform .12s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 四态一键演示条 ---------- */
+.demobar {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 12px 16px 14px;
+  box-shadow: var(--sh-1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.demobar__head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.demobar__label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--green-700);
+  letter-spacing: .04em;
+}
+
+.demobar__note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+.demobar__list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.demobar__btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+  color: var(--ink-700);
+}
+
+.demobar__btn b {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--ink-900);
+}
+
+.demobar__btn:hover {
+  box-shadow: var(--sh-2);
+  transform: translateY(-1px);
+}
+
+.demobar__btn--green { border-left-color: var(--green); }
+.demobar__btn--yellow { border-left-color: var(--yellow); }
+.demobar__btn--red { border-left-color: var(--red); }
+.demobar__btn--gray { border-left-color: var(--gray); }
+
+.demobar__btn--green b { color: var(--green); }
+.demobar__btn--yellow b { color: var(--yellow); }
+.demobar__btn--red b { color: var(--red); }
+.demobar__btn--gray b { color: var(--gray); }
+
+/* ---------- 分组锁定提示：禁用态要说明原因 ---------- */
+.choice-group__lock {
+  display: none;
+  margin: 2px 0 10px;
+  font-size: 12px;
+  color: var(--yellow);
+  background: var(--yellow-bg);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+}
+
+.choice-group[disabled] .choice-group__lock { display: block; }
+
+.choice-group[disabled] .choice-grid { opacity: .45; }
+
+/* ---------- 分流进度提示 ---------- */
+.wizard__progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-md);
+}
+
+.wizard__progress-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-700);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+.wizard__progress-text {
+  font-size: 13px;
+  color: var(--ink-500);
+}
+
+.wizard__progress-text.is-done {
+  color: var(--green-600);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .demobar__list { grid-template-columns: repeat(2, 1fr); }
 }
