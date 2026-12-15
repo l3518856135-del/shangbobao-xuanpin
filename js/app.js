@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    「上播前·选品体检」
    D1：分流向导（类型 → 主体 → 平台）
    D2：资料录入表单 + 本地暂存（localStorage）
@@ -145,6 +145,7 @@
   var ocrStatusEl = document.getElementById("ocr-status");
   var ocrKeyInput = document.getElementById("ocr-key");
   var btnOcrKeySave = document.getElementById("ocr-key-save");
+  var ocrRelayInput = document.getElementById("ocr-relay");
   var btnDemoGreen = document.getElementById("btn-demo-green");
   var btnDemoYellow = document.getElementById("btn-demo-yellow");
   var btnDemoRed = document.getElementById("btn-demo-red");
@@ -210,7 +211,12 @@
   ocrFileEl.addEventListener("change", function () {
     handleOcrUpload(ocrFileEl.files && ocrFileEl.files[0]);
   });
-  if (getOcrKey()) { setOcrStatus("已配置识别密钥，可直接上传图片识别。", "ok"); }
+  if (ocrRelayInput) { ocrRelayInput.value = getRelay(); }
+  if (getOcrKey()) {
+    setOcrStatus(getRelay()
+      ? "已配置识别密钥与中转地址，识别将优先走中转。"
+      : "已配置识别密钥，可直接上传图片识别。", "ok");
+  }
 
   // D10：演示模式 + 隐私说明 + 清除数据
   btnDemoGreen.addEventListener("click", function () { loadDemo("green"); });
@@ -1254,11 +1260,20 @@
 
   function saveOcrKey() {
     var k = ocrKeyInput.value.trim();
+    var relay = ocrRelayInput ? ocrRelayInput.value.trim() : "";
     try {
       if (k) { localStorage.setItem(OCR_KEY_STORE, k); }
       else { localStorage.removeItem(OCR_KEY_STORE); }
+      if (relay) { localStorage.setItem(OCR_RELAY_KEY, relay); }
+      else { localStorage.removeItem(OCR_RELAY_KEY); }
     } catch (e) { /* ignore */ }
-    setOcrStatus(k ? "密钥已保存到本机浏览器，可上传图片识别。" : "已清除密钥，将保持手录模式。", k ? "ok" : "warn");
+    if (!k) {
+      setOcrStatus("已清除密钥，将保持手录模式。", "warn");
+    } else if (relay) {
+      setOcrStatus("密钥与中转地址已保存，识别将优先走该中转。", "ok");
+    } else {
+      setOcrStatus("密钥已保存到本机浏览器，可上传图片识别。", "ok");
+    }
   }
 
   function setOcrStatus(text, kind) {
@@ -1281,26 +1296,75 @@
     reader.readAsDataURL(file);
   }
 
+  /* 识别提示词单一来源：单条录入与批量识图共用，避免两处漂移 */
+  var OCR_PROMPT = [
+    "你是食品包装信息抽取助手。请识别图片中的标签文字，只返回一个 JSON 对象（不要 markdown 代码块、不要任何解释文字），识别不出的字段一律省略：",
+    "productName 产品名称；category 申报品类；producer 生产者/生产企业；origin 产地/生产地址；spec 净含量/规格；produceDate 生产日期（格式 YYYY-MM-DD）；shelfLife 保质期；scNumber 食品生产许可证编号（SC 开头）；uscc 统一社会信用代码（18 位）。",
+    "约束：1) 每个值必须逐字照抄图片原文，不改写、不翻译、不补全、不推测；2) 所有字段值必须是字符串，禁止输出嵌套对象或数组；3) scNumber 只为 SC 加 14 位数字；4) uscc 必须完整 18 位并保留原始大小写，严禁截断；5) category 仅在图上出现“产品类型/品类/类别”字样时填写，严禁填产品名称或英文描述。",
+    "只返回 JSON 对象本身。"
+  ].join("\n");
+
+  /* 识别通道：自建中转优先 → 浏览器可直连的托管服务 → 本机代理 → 官方直连 */
+  var OCR_RELAY_KEY = "shangbobao_ocr_relay_v1";
+
+  function getRelay() {
+    try { return (localStorage.getItem(OCR_RELAY_KEY) || "").trim(); } catch (e) { return ""; }
+  }
+
+  function buildOcrProviders() {
+    var list = [];
+    var relay = getRelay();
+    if (relay) { list.push({ url: relay, model: "glm-4v-flash" }); }
+    list.push({ url: "https://api.siliconflow.cn/v1/chat/completions", model: "Qwen/Qwen3-VL-8B-Instruct" });
+    list.push({ url: "http://127.0.0.1:8788/ocr", model: "glm-4v-flash" });
+    list.push({ url: "https://open.bigmodel.cn/api/paas/v4/chat/completions", model: "glm-4v-flash" });
+    return list;
+  }
+
+  function postOcrChain(dataUrl, key) {
+    var providers = buildOcrProviders();
+    var i = 0, lastErr = null, retried = {};
+    function attempt() {
+      if (i >= providers.length) {
+        return Promise.reject(lastErr || new Error("无可用识别通道"));
+      }
+      var p = providers[i++];
+      return fetch(p.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify({
+          model: p.model,
+          messages: [{ role: "user", content: [
+            { type: "text", text: OCR_PROMPT },
+            { type: "image_url", image_url: { url: dataUrl } }
+          ] }],
+          temperature: 0.1
+        })
+      }).then(function (res) {
+        /* 密钥与通道不匹配时（401/403/404）换下一条通道 */
+        if ((res.status === 401 || res.status === 403 || res.status === 404) && i < providers.length) {
+          return attempt();
+        }
+        /* 限流或服务端抖动：同一通道稍后重试一次，仍失败则换通道 */
+        if ((res.status === 429 || res.status >= 500) && !retried[p.url]) {
+          retried[p.url] = true;
+          i--;
+          return new Promise(function (r) { setTimeout(r, 1500); }).then(attempt);
+        }
+        return res;
+      }, function (e) {
+        lastErr = e;
+        if (i < providers.length) { return attempt(); }
+        throw e;
+      });
+    }
+    return attempt();
+  }
+
   function callZhipuOcr(dataUrl, key) {
     setOcrStatus("正在调用 AI 识别（可能需要几秒）…", "loading");
-    var prompt = [
-      "你是食品包装信息抽取助手。识别这张食品包装/标签图片，提取下列字段并严格返回一个 JSON 对象（不要 markdown 代码块、不要多余文字），识别不出的字段省略：",
-      "productName 产品名称；category 申报品类；producer 生产者/生产企业；origin 产地/生产地址；spec 净含量/规格；produceDate 生产日期（格式 YYYY-MM-DD）；shelfLife 保质期；scNumber 食品生产许可证编号（SC 开头）；uscc 统一社会信用代码（18 位）。",
-      "只返回 JSON 对象本身。"
-    ].join("\n");
 
-    fetch("https://open.bigmodel.cn/api/paas/v4/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-      body: JSON.stringify({
-        model: "glm-4v-flash",
-        messages: [{ role: "user", content: [
-          { type: "text", text: prompt },
-          { type: "image_url", image_url: { url: dataUrl } }
-        ] }],
-        temperature: 0.1
-      })
-    }).then(function (res) {
+    postOcrChain(dataUrl, key).then(function (res) {
       if (!res.ok) {
         return res.json().catch(function () { return null; }).then(function (j) {
           throw new Error((j && j.error && j.error.message) ? j.error.message : ("HTTP " + res.status));
@@ -1310,10 +1374,18 @@
     }).then(function (data) {
       var txt = (data && data.choices && data.choices[0] && data.choices[0].message) ? data.choices[0].message.content : "";
       var obj = parseOcrJson(txt);
-      var n = fillOcrFields(obj);
-      setOcrStatus(n > 0
-        ? ("已识别并回填 " + n + " 个字段，请逐项人工核对后再继续判定。")
-        : "模型未返回可回填字段，请检查图片清晰度或改手录。", n > 0 ? "ok" : "warn");
+      var res = fillOcrFields(obj);
+      var n = res.n, blocked = res.blocked || [];
+      var msg;
+      if (n > 0) {
+        msg = "已回填 " + n + " 个字段，请逐项人工核对后再继续判定。";
+        if (blocked.length) { msg += "另有 " + blocked.length + " 项未采纳（" + blocked.join("；") + "），请人工录入。"; }
+      } else if (blocked.length) {
+        msg = "识别结果未通过字段校验（" + blocked.join("；") + "），未回填任何字段，请人工录入。";
+      } else {
+        msg = "模型未返回可回填字段，请检查图片清晰度或改手录。";
+      }
+      setOcrStatus(msg, n > 0 ? (blocked.length ? "warn" : "ok") : "warn");
     }).catch(function (err) {
       setOcrStatus("识别失败：" + (err && err.message ? err.message : "网络或跨域错误") + "。已保持手录模式，可直接手填。", "error");
     }).finally(function () {
@@ -1322,30 +1394,134 @@
   }
 
   function parseOcrJson(txt) {
-    try {
-      var s = String(txt == null ? "" : txt).trim();
-      s = s.replace(/^```(?:json)?/i, "").replace(/```\s*$/, "").trim();
-      return JSON.parse(s);
-    } catch (e) { return null; }
+    var s = String(txt == null ? "" : txt).trim();
+    s = s.replace(/^```(?:json)?/i, "").replace(/```\s*$/, "").trim();
+    try { return JSON.parse(s); } catch (e) { /* 继续尝试提取 JSON 片段 */ }
+    var m = s.match(/\{[\s\S]*\}/);
+    if (m) {
+      try { return JSON.parse(m[0]); } catch (e2) { /* 放弃 */ }
+    }
+    return null;
   }
 
+  /* 字段级闸门：AI 结果不直接进表单，先过结构校验，不通过的留空交人工录入 */
   function fillOcrFields(obj) {
-    if (!obj || typeof obj !== "object") { return 0; }
-    var n = 0;
+    var n = 0, blocked = [];
+    if (!obj || typeof obj !== "object") { return { n: 0, blocked: blocked }; }
     Object.keys(obj).forEach(function (k) {
       var el = entryForm.querySelector('[data-key="' + k + '"]');
+      if (!el) { return; }
       var v = obj[k];
-      if (!el || v === undefined || v === null || String(v).trim() === "") { return; }
-      el.value = v;
+      if (v === undefined || v === null) { return; }
+      if (typeof v === "object") { blocked.push(OCR_LABELS[k] || k); return; }
+      var s = String(v).trim();
+      if (s === "" || s === "null" || s === "undefined") { return; }
+
+      var why = "";
+      if (k === "uscc") {
+        var ru = window.Validator.validateUSCC(s);
+        if (!ru.ok) { why = ru.reason || "校验未通过"; }
+      } else if (k === "scNumber") {
+        var rs = window.Validator.validateSC(s);
+        if (!rs.ok) { why = rs.reason || "结构异常"; }
+      } else if (k === "produceDate") {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) { why = "日期格式非 YYYY-MM-DD"; }
+      } else if (k === "category") {
+        if (/^[A-Za-z0-9\s\-\/&]+$/.test(s)) { why = "疑似字段错位（非中文品类）"; }
+      }
+      if (why) { blocked.push((OCR_LABELS[k] || k) + "：" + why); return; }
+
+      el.value = s;
       n++;
     });
     if (n > 0) { saveDraft(false); }
-    return n;
+    return { n: n, blocked: blocked };
   }
+
+  var OCR_LABELS = {
+    productName: "产品名称", category: "申报品类", producer: "生产者", origin: "产地",
+    spec: "净含量", produceDate: "生产日期", shelfLife: "保质期",
+    scNumber: "SC 号", uscc: "统一社会信用代码"
+  };
 
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
+  /* 批量识图用的纯抽取：返回 {fields, blocked}，不写表单，校验与单条一致 */
+  function ocrExtract(dataUrl, key) {
+    return postOcrChain(dataUrl, key).then(function (res) {
+      if (!res.ok) {
+        return res.json().catch(function () { return null; }).then(function (j) {
+          throw new Error((j && j.error && j.error.message) ? j.error.message : ("HTTP " + res.status));
+        });
+      }
+      return res.json();
+    }).then(function (data) {
+      var txt = (data && data.choices && data.choices[0] && data.choices[0].message) ? data.choices[0].message.content : "";
+      var obj = parseOcrJson(txt) || {};
+      var fields = {}, blocked = [];
+      ["productName", "category", "producer", "origin", "spec", "produceDate", "shelfLife", "scNumber", "uscc"].forEach(function (k) {
+        var v = obj[k];
+        if (v === undefined || v === null) { return; }
+        if (typeof v === "object") { blocked.push(OCR_LABELS[k] || k); return; }
+        var s = String(v).trim();
+        if (s === "" || s === "null" || s === "undefined") { return; }
+        if (k === "scNumber") {
+          var rs = window.Validator.validateSC(s);
+          if (!rs.ok) { blocked.push((OCR_LABELS[k] || k) + "：" + (rs.reason || "结构异常")); return; }
+        }
+        if (k === "uscc") {
+          var ru = window.Validator.validateUSCC(s);
+          if (!ru.ok) { blocked.push((OCR_LABELS[k] || k) + "：" + (ru.reason || "校验未通过")); return; }
+        }
+        fields[k] = s;
+      });
+      return { fields: fields, blocked: blocked };
+    });
+  }
+
+  /* 批量体检对外接口：供 js/batch.js 调用，复用同一套引擎与灰态升级逻辑 */
+  window.BatchAPI = {
+    levelLabels: {
+      GREEN: "绿·未检出阻断项", YELLOW: "黄·发现待整改项",
+      RED: "红·发现阻断项", GRAY: "灰·信息不足"
+    },
+    typeLabels: { NC: "食用农产品", YB: "预包装食品", BJ: "保健食品", DL: "地理标志" },
+    ocr: ocrExtract,
+    judge: function (input) {
+      var isBatch = !!input.__batch;
+      var data = { type: input.type || "YB", subject: "company", platform: "douyin" };
+      Object.keys(input).forEach(function (k) {
+        if (input[k] !== undefined && input[k] !== null) { data[k] = input[k]; }
+      });
+      var result = window.Engine.judge(data);
+      var missing = [];
+      if (isBatch) {
+        /* 批量模式只校验该模式下可提供的字段，避免"什么都灰" */
+        if ((data.type === "YB" || data.type === "BJ") && !data.scNumber) {
+          missing.push("SC 号");
+        }
+      } else {
+        (REQUIRED_FIELDS.common || []).concat(REQUIRED_FIELDS[data.type] || []).forEach(function (f) {
+          if (!data[f.key]) { missing.push(f.label); }
+        });
+      }
+      var level = (result.level === "GREEN" && missing.length > 0) ? "GRAY" : result.level;
+      return {
+        level: level,
+        rawLevel: result.level,
+        missing: missing,
+        items: (result.items || []).map(function (it) {
+          return {
+            id: it.rule && it.rule.id,
+            name: it.rule && it.rule.name,
+            level: it.level,
+            hints: it.hints || []
+          };
+        })
+      };
+    }
+  };
 })();

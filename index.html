@@ -21,6 +21,7 @@
         <span class="tag tag--rule">规则库 v0.2（修订稿）</span>
         <span class="tag tag--date">依据截至 2026-10</span>
         <button type="button" class="btn btn--ghost btn--sm" id="btn-restart">重新开始</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="btn-batch">批量体检</button>
         <button type="button" class="btn btn--ghost btn--sm" id="btn-rules">查看规则库</button>
         <button type="button" class="btn btn--ghost btn--sm" id="btn-privacy">隐私说明</button>
       </div>
@@ -195,8 +196,11 @@
             <details class="ocr__key">
               <summary>配置识别密钥（可选，仅存本机浏览器）</summary>
               <div class="ocr__keyrow">
-                <input class="field__input ocr__keyinput" id="ocr-key" type="password" placeholder="粘贴智谱 GLM API Key（glm-4v-flash）" autocomplete="off" />
+                <input class="field__input ocr__keyinput" id="ocr-key" type="password" placeholder="粘贴硅基流动 API Key（推荐）或智谱 GLM Key" autocomplete="off" />
                 <button type="button" class="btn btn--ghost" id="ocr-key-save">保存</button>
+              </div>
+              <div class="ocr__keyrow">
+                <input class="field__input ocr__keyinput" id="ocr-relay" type="text" placeholder="（可选）中转地址，如 https://xxx.apigw.tencentcs.com/release/ocr" autocomplete="off" />
               </div>
               <p class="ocr__keynote">密钥仅保存在本机浏览器 localStorage，不会上传到任何服务器。未配置时点击识别会自动切换回手录模式。</p>
             </details>
@@ -453,9 +457,61 @@
     </footer>
   </div>
 
+  <!-- ========== 批量体检 ========== -->
+  <section class="batch" id="batch" hidden aria-label="批量体检">
+    <div class="batch__sheet" role="dialog" aria-modal="true" aria-labelledby="batch-title">
+      <div class="batch__head">
+        <div>
+          <h2 id="batch-title">批量体检</h2>
+          <p class="batch__sub">一次投入一批商品，统一跑同一套规则引擎，输出汇总结论与整改清单</p>
+        </div>
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-close">关闭</button>
+      </div>
+      <p class="batch__tip">
+        每行一个商品，用竖线分隔四个字段：<b>品名 | 类型 | SC号 | 宣称文案</b>。
+        类型填 <code>NC</code> 食用农产品、<code>YB</code> 预包装食品、<code>BJ</code> 保健食品、<code>DL</code> 地理标志；SC 号没有就留空。
+      </p>
+      <textarea id="batch-input" class="batch__input" rows="7" spellcheck="false"
+        placeholder="烟台苹果 | NC | | 产地直发，脆甜多汁&#10;莱阳梨膏 | YB | SC10637011123456 | 全网最低价，顶级食材"></textarea>
+      <div class="batch__from">
+        <label class="btn btn--ghost btn--sm" for="batch-file">导入 CSV</label>
+        <input type="file" id="batch-file" accept=".csv,.txt" hidden>
+        <label class="btn btn--ghost btn--sm" for="batch-img">批量识图</label>
+        <input type="file" id="batch-img" accept="image/*" multiple hidden>
+        <select id="batch-history" class="batch__select">
+          <option value="">从历史记录选择商品…</option>
+        </select>
+        <span class="batch__drop" id="batch-drop">也可把 .csv 文件直接拖进本窗口</span>
+      </div>
+      <div class="batch__ops">
+        <button type="button" class="btn btn--primary" id="batch-run">开始体检</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-sample">填入示例</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-clear">清空</button>
+        <span class="batch__stat" id="batch-stat"></span>
+      </div>
+      <div class="batch__result" id="batch-result" hidden></div>
+      <div class="batch__foot">
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-export" hidden>导出汇总 CSV</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-print" hidden>打印整改单</button>
+        <button type="button" class="btn btn--ghost btn--sm" id="batch-ask" hidden>生成索要话术</button>
+        <span class="batch__legal">批量结果同为「规则命中清单」，不构成法律意见；进入正式流程仍须逐条人工审核并双签后生效。</span>
+      </div>
+      <div class="batch__askbox" id="batch-askbox" hidden>
+        <div class="batch__askhead">
+          <b>索要材料话术</b>
+          <span>复制后可直接发微信给供货方</span>
+          <button type="button" class="btn btn--ghost btn--sm" id="batch-askcopy">复制全部</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="batch-askclose">关闭</button>
+        </div>
+        <textarea id="batch-asktext" class="batch__asktext" rows="10" readonly></textarea>
+      </div>
+    </div>
+  </section>
+
   <script src="js/rules-data.js"></script>
   <script src="js/validate.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/batch.js"></script>
 </body>
 </html>
