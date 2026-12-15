@@ -1267,7 +1267,6 @@ select.field__input {
 }
 
 /* 数字用等宽，SC 号 / 信用代码 / 日期 / 进度对齐更稳 */
-.tag--date,
 .verify-item,
 .archive__table,
 .stepper__dot,
