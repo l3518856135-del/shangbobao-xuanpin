@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>上播前·选品体检 — 直播营销选品合规决策工具</title>
-  <link rel="stylesheet" href="styles/main.css?v=20261215" />
+  <link rel="stylesheet" href="styles/main.css?v=20261216" />
 </head>
 <body>
   <div class="app">
@@ -175,7 +175,7 @@
       <section class="wizard" id="entry" aria-label="资料录入" hidden>
         <div class="wizard__head">
           <h2 class="wizard__title">第 2 步 · 资料录入</h2>
-          <p class="wizard__hint">录入产品与资质信息。<b>关键字段（SC 号 / 统一社会信用代码 / 报告编号等）需人工确认后才会进入判定</b>，防止识错一处全错。支持 OCR 图片识别（可选），未配置密钥时保持手录。</p>
+          <p class="wizard__hint">录入产品与资质信息。<b>带 <em>*</em> 的是必填，其余可留空</b>——留空只会进入「灰·信息不足」清单，不会判为违规。通常补齐 4–6 项即可出结论；<b>关键字段（SC 号 / 统一社会信用代码 / 报告编号等）需人工确认后才会进入判定</b>，防止识错一处全错。支持 OCR 图片识别（可选）。</p>
         </div>
 
         <form id="entry-form" autocomplete="off" novalidate>
@@ -248,7 +248,11 @@
           <!-- 检测报告信息（D14：用于与申报产品比对，识别冒用/错配报告） -->
           <fieldset class="form-group">
             <legend class="form-group__legend">检测报告信息（可选，有报告时填写）</legend>
-            <div class="form-grid">
+            <label class="field field--switch">
+              <input type="checkbox" id="no-report" />
+              <span>本批没有检测报告（勾选后本区块折叠，报告类规则按“无报告”处理）</span>
+            </label>
+            <div class="form-grid" id="report-grid">
               <label class="field">
                 <span class="field__label">报告编号</span>
                 <input class="field__input" type="text" data-key="reportNo" placeholder="如：SDJC-2026-0912" />
@@ -339,6 +343,7 @@
           <h3 class="judge__title">第 4 步 · 规则判定结果</h3>
           <div class="judge__badge" id="judge-badge"></div>
           <p class="judge__summary" id="judge-summary"></p>
+          <p class="judge__caution" id="judge-caution" hidden></p>
           <div class="judge__list" id="judge-list"></div>
           <div class="judge__todo" id="judge-todo" hidden></div>
           <p class="judge__note">说明：以上判定由规则库词表命中与字段一致性交叉得出，仅作本地合规提示，最终须经人工审核签字生效（第 5 步）。AI 不生成法条，条款号以【待核对】标注。</p>
@@ -478,7 +483,7 @@
         <b>类型判断不了就留空</b>——四个类型是法规分类，包装上不会标；留空会判「灰·信息不足」并提示先确认类型，工具不替你猜，以免用错规则线给出错误结论。
       </p>
       <details class="batch__cfg" id="batch-cfg">
-        <summary>识别通道（填中转地址即可，密钥可选）</summary>
+        <summary>识别通道（默认已内置，填自己的地址可覆盖）</summary>
         <div class="batch__cfgrow">
           <input id="batch-relay" class="field__input" type="text" placeholder="中转地址，如 https://xxx.ap-guangzhou.tencentscf.com" autocomplete="off" />
           <input id="batch-key" class="field__input" type="text" placeholder="（可选）识别密钥，服务端已内置时留空" autocomplete="off" />
@@ -523,10 +528,10 @@
     </div>
   </section>
 
-  <script src="js/rules-data.js?v=20261215"></script>
-  <script src="js/validate.js?v=20261215"></script>
-  <script src="js/engine.js?v=20261215"></script>
-  <script src="js/app.js?v=20261215"></script>
-  <script src="js/batch.js?v=20261215"></script>
+  <script src="js/rules-data.js?v=20261216"></script>
+  <script src="js/validate.js?v=20261216"></script>
+  <script src="js/engine.js?v=20261216"></script>
+  <script src="js/app.js?v=20261216"></script>
+  <script src="js/batch.js?v=20261216"></script>
 </body>
 </html>

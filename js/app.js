@@ -151,6 +151,9 @@
   var btnDemoYellow = document.getElementById("btn-demo-yellow");
   var btnDemoRed = document.getElementById("btn-demo-red");
   var btnDemoGray = document.getElementById("btn-demo-gray");
+  var noReportEl = document.getElementById("no-report");
+  var reportGrid = document.getElementById("report-grid");
+  var judgeCaution = document.getElementById("judge-caution");
   var btnPrivacy = document.getElementById("btn-privacy");
   var privacy = document.getElementById("privacy");
   var btnPrivacyClose = document.getElementById("btn-privacy-close");
@@ -227,13 +230,41 @@
     : "已内置识别通道：可直接上传图片识别，无需任何配置。", "ok");
 
   // D10：演示模式 + 隐私说明 + 清除数据
-  btnDemoGreen.addEventListener("click", function () { loadDemo("green"); });
-  btnDemoYellow.addEventListener("click", function () { loadDemo("yellow"); });
-  btnDemoRed.addEventListener("click", function () { loadDemo("red"); });
-  btnDemoGray.addEventListener("click", function () { loadDemo("gray"); });
+  // 演示会覆盖已填内容，先确认，避免手滑丢掉录入的十几个字段
+  btnDemoGreen.addEventListener("click", function () { demoGuard("green"); });
+  btnDemoYellow.addEventListener("click", function () { demoGuard("yellow"); });
+  btnDemoRed.addEventListener("click", function () { demoGuard("red"); });
+  btnDemoGray.addEventListener("click", function () { demoGuard("gray"); });
   btnPrivacy.addEventListener("click", openPrivacy);
   btnPrivacyClose.addEventListener("click", closePrivacy);
   btnClearData.addEventListener("click", clearAllData);
+
+  // 本批无检测报告：勾选后折叠并清空报告字段，避免残留值参与判定
+  if (noReportEl && reportGrid) {
+    noReportEl.addEventListener("change", function () {
+      reportGrid.hidden = noReportEl.checked;
+      if (noReportEl.checked) {
+        reportGrid.querySelectorAll("[data-key]").forEach(function (el) {
+          el.value = "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
+    });
+  }
+
+  function demoGuard(which) {
+    if (hasEntryData() && !window.confirm("演示案例会覆盖当前已填写的内容，是否继续？")) { return; }
+    loadDemo(which);
+  }
+
+  function hasEntryData() {
+    var data = collectForm();
+    return Object.keys(data).some(function (k) {
+      if (k === "type" || k === "subject" || k === "platform") { return false; }
+      var v = data[k];
+      return v !== undefined && v !== null && String(v).trim() !== "";
+    });
+  }
 
   // 通用输入 + 动态输入统一收集
   entryForm.addEventListener("input", function () {
@@ -359,6 +390,7 @@
   function openEntry() {
     wizard.hidden = true;
     entry.hidden = false;
+    btnNext.hidden = true;   // 已在录入页，避免重复的「进入资料录入」按钮
     renderSpecFields();
     setStep(2);
     loadDraft();
@@ -369,6 +401,7 @@
   function closeEntry() {
     entry.hidden = true;
     wizard.hidden = false;
+    btnNext.hidden = false;
     setStep(1);
   }
 
@@ -387,14 +420,23 @@
   }
 
   // 按产品类型动态渲染资质字段
+  // 星号只标真正影响判定的必填项，其余留空只会进「灰·信息不足」清单
+  var STAR_KEYS = {
+    NC: ["qualifiedCert"],
+    YB: ["scNumber", "uscc", "labelComplete", "nutritionLabel"],
+    BJ: ["blueHat", "regNumber", "warningText"],
+    DL: ["giAuth", "originMatch"]
+  };
+
   function renderSpecFields() {
     specFields.innerHTML = "";
     var fields = SPEC_FIELDS[state.type] || [];
+    var stars = STAR_KEYS[state.type] || [];
     fields.forEach(function (f) {
       var label = document.createElement("label");
       label.className = "field";
       label.innerHTML =
-        '<span class="field__label">' + f.label + '</span>' +
+        '<span class="field__label">' + f.label + (stars.indexOf(f.key) >= 0 ? " <em>*</em>" : "") + '</span>' +
         (f.type === "select"
           ? buildSelect(f)
           : '<input class="field__input" type="text" data-key="' + f.key + '" placeholder="' + (f.placeholder || "") + '" />');
@@ -593,6 +635,24 @@
       (lv.meaning ? " · " + lv.meaning : "") + "。";
 
     judgeList.innerHTML = "";
+
+    // 填写量过低时说明结论依据，避免"没填几项就判红"被误读成"商品违法"
+    var filledCount = 0;
+    Object.keys(data).forEach(function (k) {
+      if (k === "type" || k === "subject" || k === "platform") { return; }
+      var v = data[k];
+      if (v !== undefined && v !== null && String(v).trim() !== "") { filledCount++; }
+    });
+    if (judgeCaution) {
+      if (filledCount < 5) {
+        judgeCaution.hidden = false;
+        judgeCaution.textContent = "提示：本次只填写了 " + filledCount +
+          " 项信息，结论主要反映「信息不足」，不代表商品不合规。建议至少补齐 SC 号、标签完整性、营养成分表与宣称文案后再判定。";
+      } else {
+        judgeCaution.hidden = true;
+      }
+    }
+
     if (result.items.length === 0) {
       var empty = document.createElement("p");
       empty.className = missing.length ? "judge__pass judge__pass--gray" : "judge__pass";
