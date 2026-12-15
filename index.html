@@ -477,6 +477,15 @@
         <br />
         <b>类型判断不了就留空</b>——四个类型是法规分类，包装上不会标；留空会判「灰·信息不足」并提示先确认类型，工具不替你猜，以免用错规则线给出错误结论。
       </p>
+      <details class="batch__cfg" id="batch-cfg">
+        <summary>识别密钥与中转地址（批量识图需要）</summary>
+        <div class="batch__cfgrow">
+          <input id="batch-key" class="field__input" type="text" placeholder="粘贴识别密钥（与第 2 步共用同一份）" autocomplete="off" />
+          <input id="batch-relay" class="field__input" type="text" placeholder="中转地址，如 https://xxx.ap-guangzhou.tencentscf.com" autocomplete="off" />
+          <button type="button" class="btn btn--ghost btn--sm" id="batch-cfg-save">保存</button>
+        </div>
+        <p class="batch__cfgnote" id="batch-cfgnote">密钥仅存本机浏览器，不上传、不写日志；保存后第 2 步「配置识别密钥」同步生效。</p>
+      </details>
       <textarea id="batch-input" class="batch__input" rows="7" spellcheck="false"
         placeholder="烟台苹果 | NC | | 产地直发，脆甜多汁&#10;莱阳梨膏 | YB | SC10637011123456 | 全网最低价，顶级食材"></textarea>
       <div class="batch__from">

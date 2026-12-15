@@ -27,6 +27,12 @@
   var LEVEL_ORDER = { RED: 0, YELLOW: 1, GRAY: 2, GREEN: 3 };
   var LOCK_KEY = "shangbobao_profile_v1";
   var LEDGER_KEY = "shangbobao_xuanpin_ledger_v1";
+  var RELAY_STORE = "shangbobao_ocr_relay_v1";
+  var cfgBox = document.getElementById("batch-cfg");
+  var cfgInput = document.getElementById("batch-key");
+  var cfgRelay = document.getElementById("batch-relay");
+  var cfgSave = document.getElementById("batch-cfg-save");
+  var cfgNote = document.getElementById("batch-cfgnote");
   var rows = [];
 
   var SAMPLES = [
@@ -96,6 +102,7 @@
 
     var cnt = { GREEN: 0, YELLOW: 0, RED: 0, GRAY: 0 };
     rows.forEach(function (r) { cnt[r.level] = (cnt[r.level] || 0) + 1; });
+    statEl.className = "batch__stat";
     statEl.innerHTML = "共 <b>" + rows.length + "</b> 条 ｜ " +
       '<span class="lv lv--RED">红 ' + cnt.RED + "</span>" +
       '<span class="lv lv--YELLOW">黄 ' + cnt.YELLOW + "</span>" +
@@ -357,6 +364,27 @@
     try { return (localStorage.getItem(KEY_STORE) || "").trim(); } catch (e) { return ""; }
   }
 
+  function getRelayB() {
+    try { return (localStorage.getItem(RELAY_STORE) || "").trim(); } catch (e) { return ""; }
+  }
+
+  /* 状态文字用颜色区分：只有"没配密钥/通道失败"这类致命问题才染色，避免噪声 */
+  function setStat(text, kind) {
+    statEl.textContent = text;
+    statEl.className = "batch__stat" + (kind ? " is-" + kind : "");
+  }
+
+  function cfgState() {
+    if (!getKey()) { return { ok: false, txt: "未配置识别密钥：批量识图不可用（可直接手录或导入 CSV）" }; }
+    if (!getRelayB()) { return { ok: false, txt: "已填识别密钥，但未填中转地址：在线识图大概率失败，请补填中转地址" }; }
+    return { ok: true, txt: "识别通道已配置：密钥 + 中转地址" };
+  }
+
+  function syncCfg() {
+    if (cfgInput) { cfgInput.value = getKey(); }
+    if (cfgRelay) { cfgRelay.value = getRelayB(); }
+  }
+
   function inferType(f) {
     var s = (f.category || "") + " " + (f.productName || "");
     if (/保健/.test(s)) { return "BJ"; }
@@ -385,7 +413,10 @@
     }
     var key = getKey();
     if (!key) {
-      statEl.textContent = "未配置识别密钥：请在第 2 步「配置识别密钥」粘贴后重试，或直接手录。";
+      syncCfg();
+      if (cfgBox) { cfgBox.open = true; }
+      if (cfgInput) { cfgInput.focus(); }
+      setStat("未配置识别密钥，无法识图：请在下方「识别密钥与中转地址」填入后点保存（与第 2 步共用），或直接手录。", "error");
       return;
     }
     var picked = [], failed = [], types = [], added = 0, i = 0;
@@ -395,7 +426,12 @@
         input.value = (input.value.trim() ? input.value.trim() + "\n" : "") + picked.join("\n");
       }
       if (!added && failed.length) {
-        statEl.textContent = "识别失败 " + failed.length + " 张：可能是识别代理未启动或网络受限（详见一页式使用说明），可直接手录，不影响判定。";
+        setStat("识别失败 " + failed.length + " 张：" + failed.join("、") +
+          "。请检查「识别密钥与中转地址」是否填对、网络是否可达；也可直接手录，不影响判定。", "error");
+        return;
+      }
+      if (!added && !failed.length) {
+        setStat("没有读到图片：请重新选择（一次最多 12 张）；若点按钮无反应，换 Chrome / Edge 再试。", "error");
         return;
       }
       var tc = { NC: 0, YB: 0, BJ: 0, DL: 0 };
@@ -405,6 +441,7 @@
       statEl.textContent = "识别完成：新增 " + added + " 行" +
         (typeStr ? "｜类型为自动推断（" + typeStr + "），请核对每行第 2 段；判断不了就把类型清空，会判「灰·信息不足」" : "") +
         (failed.length ? "；失败 " + failed.length + " 张（" + failed.join("、") + "），请手录补齐" : "");
+      statEl.className = "batch__stat";
     }
 
     function next() {
@@ -420,8 +457,8 @@
         types.push(tp);
         picked.push([fld.productName, tp, fld.scNumber || "", ""].join(" | "));
         added++;
-      }).catch(function () {
-        failed.push(f.name);
+      }).catch(function (err) {
+        failed.push(f.name + (err && err.message ? "（" + String(err.message).slice(0, 40) + "）" : ""));
       }).then(next);
     }
     next();
@@ -429,6 +466,10 @@
 
   function open() {
     panel.hidden = false;
+    syncCfg();
+    var s = cfgState();
+    if (!s.ok && cfgBox) { cfgBox.open = true; }
+    setStat(s.txt, s.ok ? "" : "warn");
     input.focus();
   }
   function close() {
@@ -503,6 +544,25 @@
       setTimeout(function () { askCopy.textContent = "复制全部"; }, 1500);
     }
   });
+
+  /* 批量面板内直接配置识别通道，避免"提示去第 2 步却找不到入口" */
+  if (cfgSave) {
+    cfgSave.addEventListener("click", function () {
+      var k = (cfgInput && cfgInput.value || "").trim();
+      var r = (cfgRelay && cfgRelay.value || "").trim();
+      try {
+        localStorage.setItem(KEY_STORE, k);
+        localStorage.setItem(RELAY_STORE, r);
+      } catch (e) { /* 配额满则忽略 */ }
+      var kEl = document.getElementById("ocr-key");
+      if (kEl) { kEl.value = k; }
+      var rEl = document.getElementById("ocr-relay");
+      if (rEl) { rEl.value = r; }
+      var s = cfgState();
+      if (cfgNote) { cfgNote.textContent = "已保存到本机浏览器。" + s.txt; }
+      setStat(s.txt, s.ok ? "" : "warn");
+    });
+  }
 
   refreshHistory();
 })();
