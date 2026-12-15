@@ -375,9 +375,18 @@
   }
 
   function cfgState() {
-    if (!getKey()) { return { ok: false, txt: "未配置识别密钥：批量识图不可用（可直接手录或导入 CSV）" }; }
-    if (!getRelayB()) { return { ok: false, txt: "已填识别密钥，但未填中转地址：在线识图大概率失败，请补填中转地址" }; }
-    return { ok: true, txt: "识别通道已配置：密钥 + 中转地址" };
+    if (!getRelayB()) {
+      return {
+        ok: false,
+        txt: getKey()
+          ? "已填密钥但未填中转地址：在线识图大概率失败，请补填中转地址"
+          : "未配置中转地址：批量识图不可用（填中转地址即可，无需密钥；也可直接手录或导入 CSV）"
+      };
+    }
+    return {
+      ok: true,
+      txt: getKey() ? "识别通道已配置：中转地址 + 密钥" : "识别通道已配置：中转地址（服务端已内置密钥）"
+    };
   }
 
   function syncCfg() {
@@ -412,11 +421,11 @@
       statEl.textContent = "一次最多识别 12 张，已取前 12 张。";
     }
     var key = getKey();
-    if (!key) {
+    if (!key && !getRelayB()) {
       syncCfg();
       if (cfgBox) { cfgBox.open = true; }
-      if (cfgInput) { cfgInput.focus(); }
-      setStat("未配置识别密钥，无法识图：请在下方「识别密钥与中转地址」填入后点保存（与第 2 步共用），或直接手录。", "error");
+      if (cfgRelay) { cfgRelay.focus(); }
+      setStat("未配置识别中转地址，无法识图：请在下方「识别通道」填入中转地址后点保存（与第 2 步共用），或直接手录。", "error");
       return;
     }
     var picked = [], failed = [], types = [], added = 0, i = 0;
@@ -561,6 +570,12 @@
       var s = cfgState();
       if (cfgNote) { cfgNote.textContent = "已保存到本机浏览器。" + s.txt; }
       setStat(s.txt, s.ok ? "" : "warn");
+      /* 让第 2 步的识别状态同步显示，避免"配好了却还写着尚未识别" */
+      var st = document.getElementById("ocr-status");
+      if (st && s.ok) {
+        st.textContent = "已配置中转地址：可直接上传图片识别（服务端已内置密钥）。";
+        st.className = "ocr__status ocr__status--ok";
+      }
     });
   }
 

@@ -220,10 +220,10 @@
     });
   }
   if (ocrRelayInput) { ocrRelayInput.value = getRelay(); }
-  if (getOcrKey()) {
-    setOcrStatus(getRelay()
-      ? "已配置识别密钥与中转地址，识别将优先走中转。"
-      : "已配置识别密钥，可直接上传图片识别。", "ok");
+  if (getRelay()) {
+    setOcrStatus("已配置中转地址：可直接上传图片识别（服务端已内置密钥）。", "ok");
+  } else if (getOcrKey()) {
+    setOcrStatus("已配置识别密钥，可直接上传图片识别。", "ok");
   }
 
   // D10：演示模式 + 隐私说明 + 清除数据
@@ -1275,10 +1275,10 @@
       if (relay) { localStorage.setItem(OCR_RELAY_KEY, relay); }
       else { localStorage.removeItem(OCR_RELAY_KEY); }
     } catch (e) { /* ignore */ }
-    if (!k) {
-      setOcrStatus("已清除密钥，将保持手录模式。", "warn");
+    if (!k && !relay) {
+      setOcrStatus("已清除识别配置，将保持手录模式。", "warn");
     } else if (relay) {
-      setOcrStatus("密钥与中转地址已保存，识别将优先走该中转。", "ok");
+      setOcrStatus(k ? "中转地址与密钥已保存，识别将优先走该中转。" : "中转地址已保存：服务端内置密钥，无需再填密钥。", "ok");
     } else {
       setOcrStatus("密钥已保存到本机浏览器，可上传图片识别。", "ok");
     }
@@ -1292,8 +1292,8 @@
   function handleOcrUpload(file) {
     if (!file) { return; }
     var key = getOcrKey();
-    if (!key) {
-      setOcrStatus("未配置识别密钥，已自动切换手录模式；可在下方「配置识别密钥」填入后重试，或直接手填下方字段。", "warn");
+    if (!key && !getRelay()) {
+      setOcrStatus("未配置识别通道（中转地址或密钥），已保持手录模式；填任一即可识图，也可直接手填下方字段。", "warn");
       ocrFileEl.value = "";
       return;
     }
@@ -1337,9 +1337,12 @@
         return Promise.reject(lastErr || new Error("无可用识别通道"));
       }
       var p = providers[i++];
+      var hdrs = { "Content-Type": "application/json" };
+      /* 中转已内置服务端密钥时可以不带 Authorization；带了则优先用用户自己的额度 */
+      if (key) { hdrs["Authorization"] = "Bearer " + key; }
       return fetch(p.url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        headers: hdrs,
         body: JSON.stringify({
           model: p.model,
           messages: [{ role: "user", content: [

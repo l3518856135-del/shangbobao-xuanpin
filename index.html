@@ -185,7 +185,7 @@
               <h3 class="ocr__title">OCR 图片识别（可选）</h3>
               <span class="ocr__badge">AI 多模态 · 结果回显须人工核对</span>
             </div>
-            <p class="ocr__hint">上传一张包装图 / 标签图，自动识别字段并回填到下方表单（可编辑）。未配置密钥时自动保持手录，不影响使用。</p>
+            <p class="ocr__hint">上传一张包装图 / 标签图，自动识别字段并回填到下方表单（可编辑）。只需配置一次中转地址即可识图，密钥已内置在服务端；未配置时自动保持手录，不影响使用。</p>
             <div class="ocr__row">
               <label class="btn btn--primary ocr__upload" for="ocr-camera" title="手机端直接调起相机；桌面端等同选择文件">
                 拍照识别
@@ -198,15 +198,15 @@
               <span class="ocr__status" id="ocr-status" role="status">尚未识别</span>
             </div>
             <details class="ocr__key">
-              <summary>配置识别密钥（可选，仅存本机浏览器）</summary>
+              <summary>配置识别通道（中转地址优先，仅存本机浏览器）</summary>
               <div class="ocr__keyrow">
-                <input class="field__input ocr__keyinput" id="ocr-key" type="password" placeholder="粘贴硅基流动 API Key（推荐）或智谱 GLM Key" autocomplete="off" />
+                <input class="field__input ocr__keyinput" id="ocr-relay" type="text" placeholder="中转地址，如 https://xxx.ap-guangzhou.tencentscf.com（填了即可识图）" autocomplete="off" />
                 <button type="button" class="btn btn--ghost" id="ocr-key-save">保存</button>
               </div>
               <div class="ocr__keyrow">
-                <input class="field__input ocr__keyinput" id="ocr-relay" type="text" placeholder="（可选）中转地址，如 https://xxx.apigw.tencentcs.com/release/ocr" autocomplete="off" />
+                <input class="field__input ocr__keyinput" id="ocr-key" type="password" placeholder="（可选）识别密钥，服务端已内置时留空" autocomplete="off" />
               </div>
-              <p class="ocr__keynote">密钥仅保存在本机浏览器 localStorage，不会上传到任何服务器。未配置时点击识别会自动切换回手录模式。</p>
+              <p class="ocr__keynote">两项都只保存在本机浏览器 localStorage，不会上传到任何服务器。只填中转地址即可识图；不填则自动保持手录模式。</p>
             </details>
           </div>
 
@@ -478,13 +478,13 @@
         <b>类型判断不了就留空</b>——四个类型是法规分类，包装上不会标；留空会判「灰·信息不足」并提示先确认类型，工具不替你猜，以免用错规则线给出错误结论。
       </p>
       <details class="batch__cfg" id="batch-cfg">
-        <summary>识别密钥与中转地址（批量识图需要）</summary>
+        <summary>识别通道（填中转地址即可，密钥可选）</summary>
         <div class="batch__cfgrow">
-          <input id="batch-key" class="field__input" type="text" placeholder="粘贴识别密钥（与第 2 步共用同一份）" autocomplete="off" />
           <input id="batch-relay" class="field__input" type="text" placeholder="中转地址，如 https://xxx.ap-guangzhou.tencentscf.com" autocomplete="off" />
+          <input id="batch-key" class="field__input" type="text" placeholder="（可选）识别密钥，服务端已内置时留空" autocomplete="off" />
           <button type="button" class="btn btn--ghost btn--sm" id="batch-cfg-save">保存</button>
         </div>
-        <p class="batch__cfgnote" id="batch-cfgnote">密钥仅存本机浏览器，不上传、不写日志；保存后第 2 步「配置识别密钥」同步生效。</p>
+        <p class="batch__cfgnote" id="batch-cfgnote">只填中转地址即可识图（若中转已内置密钥）；两项都只存本机浏览器，不上传、不写日志。</p>
       </details>
       <textarea id="batch-input" class="batch__input" rows="7" spellcheck="false"
         placeholder="烟台苹果 | NC | | 产地直发，脆甜多汁&#10;莱阳梨膏 | YB | SC10637011123456 | 全网最低价，顶级食材"></textarea>
