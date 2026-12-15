@@ -426,7 +426,7 @@
       syncCfg();
       if (cfgBox) { cfgBox.open = true; }
       if (cfgRelay) { cfgRelay.focus(); }
-      setStat("未配置识别中转地址，无法识图：请在下方「识别通道」填入中转地址后点保存（与第 2 步共用），或直接手录。", "error");
+      setStat("识别通道异常：未取到中转地址。请在下方「识别通道」填写后点保存（与第 2 步共用），或直接手录。", "error");
       return;
     }
     var picked = [], failed = [], types = [], added = 0, i = 0;
