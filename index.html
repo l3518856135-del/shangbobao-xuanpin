@@ -185,7 +185,7 @@
               <h3 class="ocr__title">OCR 图片识别（可选）</h3>
               <span class="ocr__badge">AI 多模态 · 结果回显须人工核对</span>
             </div>
-            <p class="ocr__hint">上传一张包装图 / 标签图，自动识别字段并回填到下方表单（可编辑）。只需配置一次中转地址即可识图，密钥已内置在服务端；未配置时自动保持手录，不影响使用。</p>
+            <p class="ocr__hint">上传一张包装图 / 标签图，自动识别字段并回填到下方表单（可编辑）。识别通道已内置，打开即可用；也可在下方换成你自己的中转地址或密钥。</p>
             <div class="ocr__row">
               <label class="btn btn--primary ocr__upload" for="ocr-camera" title="手机端直接调起相机；桌面端等同选择文件">
                 拍照识别
@@ -206,7 +206,7 @@
               <div class="ocr__keyrow">
                 <input class="field__input ocr__keyinput" id="ocr-key" type="password" placeholder="（可选）识别密钥，服务端已内置时留空" autocomplete="off" />
               </div>
-              <p class="ocr__keynote">两项都只保存在本机浏览器 localStorage，不会上传到任何服务器。只填中转地址即可识图；不填则自动保持手录模式。</p>
+              <p class="ocr__keynote">默认使用作品内置的中转通道（云函数已持有密钥），无需填写；换成你自己的地址会覆盖默认值。两项都只保存在本机浏览器，不会上传。</p>
             </details>
           </div>
 
@@ -484,7 +484,7 @@
           <input id="batch-key" class="field__input" type="text" placeholder="（可选）识别密钥，服务端已内置时留空" autocomplete="off" />
           <button type="button" class="btn btn--ghost btn--sm" id="batch-cfg-save">保存</button>
         </div>
-        <p class="batch__cfgnote" id="batch-cfgnote">只填中转地址即可识图（若中转已内置密钥）；两项都只存本机浏览器，不上传、不写日志。</p>
+        <p class="batch__cfgnote" id="batch-cfgnote">已内置默认中转通道（云函数持有密钥），不填也能识图；填写会覆盖默认值，两项都只存本机浏览器。</p>
       </details>
       <textarea id="batch-input" class="batch__input" rows="7" spellcheck="false"
         placeholder="烟台苹果 | NC | | 产地直发，脆甜多汁&#10;莱阳梨膏 | YB | SC10637011123456 | 全网最低价，顶级食材"></textarea>

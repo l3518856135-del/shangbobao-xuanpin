@@ -220,11 +220,11 @@
     });
   }
   if (ocrRelayInput) { ocrRelayInput.value = getRelay(); }
-  if (getRelay()) {
-    setOcrStatus("已配置中转地址：可直接上传图片识别（服务端已内置密钥）。", "ok");
-  } else if (getOcrKey()) {
-    setOcrStatus("已配置识别密钥，可直接上传图片识别。", "ok");
-  }
+  var _relayCustom = false;
+  try { _relayCustom = !!((localStorage.getItem(OCR_RELAY_KEY) || "").trim()); } catch (e) { /* ignore */ }
+  setOcrStatus(_relayCustom
+    ? "已配置自定义中转地址：可直接上传图片识别（服务端已内置密钥）。"
+    : "已内置识别通道：可直接上传图片识别，无需任何配置。", "ok");
 
   // D10：演示模式 + 隐私说明 + 清除数据
   btnDemoGreen.addEventListener("click", function () { loadDemo("green"); });
@@ -1314,9 +1314,14 @@
 
   /* 识别通道：自建中转优先 → 浏览器可直连的托管服务 → 本机代理 → 官方直连 */
   var OCR_RELAY_KEY = "shangbobao_ocr_relay_v1";
+  /* 默认中转：云函数已内置密钥，访客无需任何配置即可识图；用户填自己的地址会覆盖它 */
+  var DEFAULT_RELAY = "https://1561474192-gnj2m9bzxx.ap-guangzhou.tencentscf.com";
 
   function getRelay() {
-    try { return (localStorage.getItem(OCR_RELAY_KEY) || "").trim(); } catch (e) { return ""; }
+    try {
+      var v = (localStorage.getItem(OCR_RELAY_KEY) || "").trim();
+      return v || DEFAULT_RELAY;
+    } catch (e) { return DEFAULT_RELAY; }
   }
 
   function buildOcrProviders() {

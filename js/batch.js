@@ -28,6 +28,7 @@
   var LOCK_KEY = "shangbobao_profile_v1";
   var LEDGER_KEY = "shangbobao_xuanpin_ledger_v1";
   var RELAY_STORE = "shangbobao_ocr_relay_v1";
+  var DEFAULT_RELAY = "https://1561474192-gnj2m9bzxx.ap-guangzhou.tencentscf.com";
   var cfgBox = document.getElementById("batch-cfg");
   var cfgInput = document.getElementById("batch-key");
   var cfgRelay = document.getElementById("batch-relay");
@@ -365,7 +366,10 @@
   }
 
   function getRelayB() {
-    try { return (localStorage.getItem(RELAY_STORE) || "").trim(); } catch (e) { return ""; }
+    try {
+      var v = (localStorage.getItem(RELAY_STORE) || "").trim();
+      return v || DEFAULT_RELAY;
+    } catch (e) { return DEFAULT_RELAY; }
   }
 
   /* 状态文字用颜色区分：只有"没配密钥/通道失败"这类致命问题才染色，避免噪声 */
@@ -375,18 +379,15 @@
   }
 
   function cfgState() {
-    if (!getRelayB()) {
+    var custom = "";
+    try { custom = (localStorage.getItem(RELAY_STORE) || "").trim(); } catch (e) { /* ignore */ }
+    if (custom) {
       return {
-        ok: false,
-        txt: getKey()
-          ? "已填密钥但未填中转地址：在线识图大概率失败，请补填中转地址"
-          : "未配置中转地址：批量识图不可用（填中转地址即可，无需密钥；也可直接手录或导入 CSV）"
+        ok: true,
+        txt: getKey() ? "识别通道：自定义中转 + 密钥" : "识别通道：自定义中转（服务端已内置密钥）"
       };
     }
-    return {
-      ok: true,
-      txt: getKey() ? "识别通道已配置：中转地址 + 密钥" : "识别通道已配置：中转地址（服务端已内置密钥）"
-    };
+    return { ok: true, txt: "识别通道：已内置默认中转，无需配置即可识图" };
   }
 
   function syncCfg() {
