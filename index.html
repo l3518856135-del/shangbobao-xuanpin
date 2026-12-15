@@ -187,9 +187,13 @@
             </div>
             <p class="ocr__hint">上传一张包装图 / 标签图，自动识别字段并回填到下方表单（可编辑）。未配置密钥时自动保持手录，不影响使用。</p>
             <div class="ocr__row">
-              <label class="btn btn--primary ocr__upload" for="ocr-file">
-                上传图片识别
-                <input type="file" id="ocr-file" accept="image/*" capture="environment" hidden />
+              <label class="btn btn--primary ocr__upload" for="ocr-camera" title="手机端直接调起相机；桌面端等同选择文件">
+                拍照识别
+                <input type="file" id="ocr-camera" accept="image/*" capture="environment" hidden />
+              </label>
+              <label class="btn btn--ghost ocr__upload" for="ocr-file" title="从相册 / 本地文件夹选择已拍好的包装图">
+                从相册选择
+                <input type="file" id="ocr-file" accept="image/*" hidden />
               </label>
               <span class="ocr__status" id="ocr-status" role="status">尚未识别</span>
             </div>

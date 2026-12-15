@@ -142,6 +142,7 @@
   var btnRectifyPrint = document.getElementById("btn-rectify-print");
   var btnRectifyClose = document.getElementById("btn-rectify-close");
   var ocrFileEl = document.getElementById("ocr-file");
+  var ocrCameraEl = document.getElementById("ocr-camera");
   var ocrStatusEl = document.getElementById("ocr-status");
   var ocrKeyInput = document.getElementById("ocr-key");
   var btnOcrKeySave = document.getElementById("ocr-key-save");
@@ -210,7 +211,14 @@
   btnOcrKeySave.addEventListener("click", saveOcrKey);
   ocrFileEl.addEventListener("change", function () {
     handleOcrUpload(ocrFileEl.files && ocrFileEl.files[0]);
+    ocrFileEl.value = "";
   });
+  if (ocrCameraEl) {
+    ocrCameraEl.addEventListener("change", function () {
+      handleOcrUpload(ocrCameraEl.files && ocrCameraEl.files[0]);
+      ocrCameraEl.value = "";
+    });
+  }
   if (ocrRelayInput) { ocrRelayInput.value = getRelay(); }
   if (getOcrKey()) {
     setOcrStatus(getRelay()
