@@ -470,6 +470,8 @@
       <p class="batch__tip">
         每行一个商品，用竖线分隔四个字段：<b>品名 | 类型 | SC号 | 宣称文案</b>。
         类型填 <code>NC</code> 食用农产品、<code>YB</code> 预包装食品、<code>BJ</code> 保健食品、<code>DL</code> 地理标志；SC 号没有就留空。
+        <br />
+        <b>类型判断不了就留空</b>——四个类型是法规分类，包装上不会标；留空会判「灰·信息不足」并提示先确认类型，工具不替你猜，以免用错规则线给出错误结论。
       </p>
       <textarea id="batch-input" class="batch__input" rows="7" spellcheck="false"
         placeholder="烟台苹果 | NC | | 产地直发，脆甜多汁&#10;莱阳梨膏 | YB | SC10637011123456 | 全网最低价，顶级食材"></textarea>

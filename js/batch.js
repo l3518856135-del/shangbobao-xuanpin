@@ -58,8 +58,10 @@
       var parts = raw.split(/[|｜]/).map(function (s) { return s.trim(); });
       var name = parts[0] || "";
       if (!name) { return; }
-      var typeKey = (parts[1] || "YB").toUpperCase();
-      var type = TYPE_MAP[typeKey] || TYPE_MAP[parts[1]] || "YB";
+      /* 类型留空或无法识别时保持空值，交由判定层判「灰·信息不足」，不默认套预包装食品线 */
+      var rawType = parts[1] || "";
+      var typeKey = rawType.toUpperCase();
+      var type = rawType ? (TYPE_MAP[typeKey] || TYPE_MAP[rawType] || "") : "";
       out.push({ name: name, type: type, sc: parts[2] || "", claim: parts[3] || "" });
     });
     return out;
@@ -76,6 +78,13 @@
     }
 
     rows = list.map(function (it, i) {
+      /* 类型未确认：规则线无法套用，直接判灰，避免用错规则线给出错误结论 */
+      if (!it.type) {
+        return {
+          no: i + 1, name: it.name, type: "", sc: it.sc, claim: it.claim,
+          level: "GRAY", items: [], missing: ["产品类型（NC/YB/BJ/DL）"]
+        };
+      }
       var input2 = { __batch: true, type: it.type, productName: it.name, claimText: it.claim };
       if (it.sc) { input2.scNumber = it.sc; }
       var res = window.BatchAPI.judge(input2);
@@ -131,7 +140,7 @@
       html += "<tr>" +
         "<td>" + r.no + "</td>" +
         '<td class="batch__name">' + esc(r.name) + "</td>" +
-        "<td>" + esc(typeLabels[r.type] || r.type) + "</td>" +
+        "<td>" + esc(typeLabels[r.type] || r.type || "未确认") + "</td>" +
         '<td><span class="lv lv--' + r.level + '">' + esc(labels[r.level] || r.level) + "</span></td>" +
         "<td>" + hitHtml + "</td>" +
         "<td>" + missHtml + "</td>" +
@@ -148,7 +157,7 @@
     rows.forEach(function (r) {
       var labels = window.BatchAPI.levelLabels;
       var names = r.items.map(function (it) { return (it.id || "") + " " + (it.name || ""); }).join("；");
-      var cells = [r.no, r.name, window.BatchAPI.typeLabels[r.type] || r.type, r.sc,
+      var cells = [r.no, r.name, window.BatchAPI.typeLabels[r.type] || r.type || "未确认", r.sc,
         labels[r.level] || r.level, r.items.length, names, r.missing.join("；"), r.claim];
       lines.push(cells.map(function (c) {
         return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"';
@@ -298,7 +307,7 @@
     if (!keys.length) { return; }
     var html = '<option value="">从历史记录选择商品…</option>';
     keys.slice(-40).reverse().forEach(function (n) {
-      var tp = window.BatchAPI.typeLabels[names[n].type] || "预包装食品";
+      var tp = window.BatchAPI.typeLabels[names[n].type] || (names[n].type || "类型未确认");
       html += '<option value="' + esc(n) + '">' + esc(n) + "（" + esc(tp) + "）</option>";
     });
     histEl.innerHTML = html;
@@ -307,7 +316,7 @@
   function appendFromHistory(name) {
     if (!name) { return; }
     var p = loadProfiles()[name] || {};
-    var line = [name, p.type || "YB", p.sc || "", p.claim || ""].join(" | ");
+    var line = [name, p.type || "", p.sc || "", p.claim || ""].join(" | ");
     input.value = (input.value.trim() ? input.value.trim() + "\n" : "") + line;
     histEl.value = "";
   }
@@ -318,7 +327,9 @@
     if (!need.length) { return "本批商品均未检出阻断项，无需额外索要材料。"; }
     var body = need.map(function (r) {
       var items = [];
-      if (r.type === "YB" || r.type === "BJ") {
+      if (!r.type) {
+        items.push("先确认产品类型（食用农产品 / 预包装食品 / 保健食品 / 地理标志）后再复检");
+      } else if (r.type === "YB" || r.type === "BJ") {
         if (!r.sc) { items.push("食品生产许可证 SC 编号（14 位）"); }
         items.push("产品标签完整照片（含配料表、净含量、生产日期、保质期、生产者名称与地址）");
       } else if (r.type === "NC") {
@@ -377,7 +388,7 @@
       statEl.textContent = "未配置识别密钥：请在第 2 步「配置识别密钥」粘贴后重试，或直接手录。";
       return;
     }
-    var picked = [], failed = [], added = 0, i = 0;
+    var picked = [], failed = [], types = [], added = 0, i = 0;
 
     function done() {
       if (added) {
@@ -387,7 +398,12 @@
         statEl.textContent = "识别失败 " + failed.length + " 张：可能是识别代理未启动或网络受限（详见一页式使用说明），可直接手录，不影响判定。";
         return;
       }
+      var tc = { NC: 0, YB: 0, BJ: 0, DL: 0 };
+      types.forEach(function (t) { tc[t] = (tc[t] || 0) + 1; });
+      var typeStr = Object.keys(tc).filter(function (k) { return tc[k] > 0; })
+        .map(function (k) { return window.BatchAPI.typeLabels[k] + "×" + tc[k]; }).join("、");
       statEl.textContent = "识别完成：新增 " + added + " 行" +
+        (typeStr ? "｜类型为自动推断（" + typeStr + "），请核对每行第 2 段；判断不了就把类型清空，会判「灰·信息不足」" : "") +
         (failed.length ? "；失败 " + failed.length + " 张（" + failed.join("、") + "），请手录补齐" : "");
     }
 
@@ -400,7 +416,9 @@
       }).then(function (res) {
         var fld = res.fields || {};
         if (!fld.productName) { failed.push(f.name); return; }
-        picked.push([fld.productName, inferType(fld), fld.scNumber || "", ""].join(" | "));
+        var tp = inferType(fld);
+        types.push(tp);
+        picked.push([fld.productName, tp, fld.scNumber || "", ""].join(" | "));
         added++;
       }).catch(function () {
         failed.push(f.name);
