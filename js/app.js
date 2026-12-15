@@ -252,8 +252,11 @@
     });
   }
 
+  // 当前内容是否来自演示案例：演示案例之间切换不算"覆盖用户手填内容"，不再弹确认
+  var demoLoaded = false;
+
   function demoGuard(which) {
-    if (hasEntryData() && !window.confirm("演示案例会覆盖当前已填写的内容，是否继续？")) { return; }
+    if (!demoLoaded && hasEntryData() && !window.confirm("演示案例会覆盖当前已填写的内容，是否继续？")) { return; }
     loadDemo(which);
   }
 
@@ -268,6 +271,7 @@
 
   // 通用输入 + 动态输入统一收集
   entryForm.addEventListener("input", function () {
+    demoLoaded = false;
     saveDraft(false); // 静默暂存，不提示
   });
 
@@ -325,6 +329,7 @@
 
   function reset() {
     state = { type: null, subject: null, platform: null };
+    demoLoaded = false;
     cards.forEach(function (c) { c.classList.remove("is-selected"); });
     groups.subject.disabled = true;
     groups.platform.disabled = true;
@@ -1297,6 +1302,7 @@
       el.value = (D[k] === undefined || D[k] === null) ? "" : D[k];
     });
     saveDraft(false);
+    demoLoaded = true;
     setEntryHint(demo.hint + "（生产日期按打开当天自动生成；SC 号与统一社会信用代码为演示虚构值，不对应真实企业）", "ok");
   }
 
@@ -1510,7 +1516,7 @@
       el.value = s;
       n++;
     });
-    if (n > 0) { saveDraft(false); }
+    if (n > 0) { demoLoaded = false; saveDraft(false); }
     return { n: n, blocked: blocked };
   }
 
